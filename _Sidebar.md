@@ -8,7 +8,7 @@ This wiki contains documentation on the system's **requirements, design, and imp
 ## 🏃‍♂️ Sprint Documents
 The **Sprint section** covers the documents from our agile methodology.
 
-- Meetings
-  - [Sprint 1 (29.9.2025)](https://github.com/)
+### Meetings
+- [Sprint 1 (29.9.2025)](https://github.com/)
 
 ---
