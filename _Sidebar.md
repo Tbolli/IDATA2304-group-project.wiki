@@ -3,9 +3,8 @@
 Welcome to the *Custom Application-level Protocol Wik**!  
 This wiki contains documentation on the system's **requirements, design, and implementation**.
 
----
 
-[🏠 Home](Home)  
+[🏠 Home](https://github.com/Tbolli/IDATA2304-group-project/wiki)  
 
 ---
 
