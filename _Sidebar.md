@@ -5,6 +5,10 @@ This wiki contains documentation on the system's **requirements, design, and imp
 
 ---
 
+[🏠 Home](Home)  
+
+---
+
 ## 🏃‍♂️ Sprint Documents
 The **Sprint section** covers the documents from our agile methodology.
 
