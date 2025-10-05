@@ -1,9 +1,9 @@
 # 🗓️ Week 40 — Sprint Report
 
-**Project:** Custom application-layer protocol
-**Course:** (IDATA2304) Data communications and network programming
-**Week:** [29.09 – 13.10, 2025]  
-**Participants:** Martin Barth Frøseth, Maher Maoued, Nathaniel Don Banguilan Ilarde, Thomas Bolli
+**Project:** Custom application-layer protocol  
+**Course:** (IDATA2304) Data communications and network programming  
+**Week:** 29.09 – 13.10, 2025  
+**Participants:** Martin Barth Frøseth, Maher Maoued, Nathaniel Don Banguilan Ilarde, Thomas Bolli  
 
 ---
 
