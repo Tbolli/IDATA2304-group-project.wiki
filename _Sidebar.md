@@ -1,4 +1,4 @@
-# 🛜 Custom Application-layer Protocol Wiki
+# 🛜 Smart Farming Protocol Wiki
 
 - [Home](https://github.com/Tbolli/IDATA2304-group-project/wiki)
 - [Protocol](https://github.com/Tbolli/IDATA2304-group-project/wiki/Protocol)
