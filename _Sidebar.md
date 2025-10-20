@@ -1,6 +1,7 @@
 # 🛜 Custom Application-layer Protocol Wiki
 
-- [Home](https://github.com/Tbolli/IDATA2304-group-project/wiki)  
+- [Home](https://github.com/Tbolli/IDATA2304-group-project/wiki)
+- [Protocol](https://github.com/Tbolli/IDATA2304-group-project/wiki/Protocol)
 ---
 
 ## 🏃‍♂️ Sprint Reports
