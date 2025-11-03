@@ -70,7 +70,7 @@ The protocol is designed to be **scalable, flexible, and extensible**, supportin
 | IMAGE_CHUNK | 0x09 | Server → CP | Image chunks of a total image |
 | CAPABILITIES_QUERY | 0x21 | CP / Server → Server / SN / CP | Query to ascertain the capabilities of a given SN |
 | CAPABILITIES_ANNOUNCE | 0x22 | CP / SN / Server → Server / CP | The response of a CAPABILITIES_QUERY, giving information such as sensor nodes, acutators, and wheter it is a SN / CP  |
-| IDENTIFICATION_DISCOVER | 0x1B | SN / CP → Server | Asks for a logical ID / address |
+| IDENTIFICATION_REQUEST | 0x1B | SN / CP → Server | Asks for a logical ID / address |
 | IDENTIFICATION_OFFER | 0x1C | Server → SN / CP | Server offers ID for SN / CP |
 | IDENTIFICATION_ACCEPT | 0x1D | SN / CP → Server | SN / CP accepts offered ID |
 | IDENTIFICATION_ACK | 0x1E | Server → SN / CP| Server acknowledges the ID accept |
