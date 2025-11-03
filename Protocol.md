@@ -66,6 +66,8 @@ The protocol is designed to be **scalable, flexible, and extensible**, supportin
 | UNSUBSCRIBE | 0x0C | CP → Server | Cancel subscription |
 | SUBSCRIBE_ACK | 0x0D | Server → CP | Confirms subscription |
 | UNSUBSCRIBE_ACK | 0x0E | Server → CP | Confirms cancelation of subscription |
+| IMAGE_METADATA | 0x08 | Server → CP | Metadata about the image |
+| IMAGE_CHUNK | 0x09 | Server → CP | Image chunks of a total image |
 | CAPABILITIES_QUERY | 0x21 | CP / Server → Server / SN / CP | Query to ascertain the capabilities of a given SN |
 | CAPABILITIES_ANNOUNCE | 0x22 | CP / SN / Server → Server / CP | The response of a CAPABILITIES_QUERY, giving information such as sensor nodes, acutators, and wheter it is a SN / CP  |
 | IDENTIFICATION_DISCOVER | 0x1B | SN / CP → Server | Asks for a logical ID / address |
@@ -81,7 +83,7 @@ The protocol is designed to be **scalable, flexible, and extensible**, supportin
 
 | Field | Size | Description |
 |-------|------|-------------|
-| Protocol Magic | 2 bytes | Fixed value 0x53 0x46 (Smart Farming) |
+| Protocol Name | 3 bytes | Fixed value 0x53 0x46 0x50 (Smart Farming Protocol) |
 | Version | 1 byte | Protocol version (0x01) |
 | Message Type | 1 byte | See Type Enumeration |
 | Source ID | 4 bytes | Node ID of sender |
