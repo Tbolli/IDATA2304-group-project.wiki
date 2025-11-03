@@ -59,15 +59,19 @@ The protocol is designed to be **scalable, flexible, and extensible**, supportin
 | Type Name | Hex | Direction | Purpose |
 |-----------|-----|-----------|--------|
 | DATA_REPORT | 0x01 | SN → Server → CP | Sensor readings, actuator status, aggregated values |
-| COMMAND | 0x02 | CP → Server → SN | Actuator control commands |
-| COMMAND_ACK | 0x03 | SN → Server → CP | Command acknowledgment |
+| DATA_REQUEST | 0x02 | CP → Server → SN | Pull request for sensor readings, aggregated data, or images |
+| COMMAND | 0x12 | CP → Server → SN | Actuator control commands |
+| COMMAND_ACK | 0x13 | SN → Server → CP | Command acknowledgment |
 | SUBSCRIBE | 0x0B | CP → Server | Request push updates |
 | UNSUBSCRIBE | 0x0C | CP → Server | Cancel subscription |
 | SUBSCRIBE_ACK | 0x0D | Server → CP | Confirms subscription |
-| DATA_REQUEST | 0x11 | CP → Server → SN | Pull request for sensor readings, aggregated data, or images |
-| IMAGE_DATA | 0x0F | SN → Server → CP | Image payload (chunked or single) |
-| IMAGE_METADATA | 0x10 | SN → Server → CP | Optional image size, format, chunks, hash |
-| NODE_REGISTER / NODE_REQUEST_ID | 0x12 | SN → Server | SN registration or dynamic ID request |
+| UNSUBSCRIBE_ACK | 0x0E | Server → CP | Confirms cancelation of subscription |
+| CAPABILITIES_QUERY | 0x21 | CP / Server → Server / SN / CP | Query to ascertain the capabilities of a given SN |
+| CAPABILITIES_ANNOUNCE | 0x22 | CP / SN / Server → Server / CP | The response of a CAPABILITIES_QUERY, giving information such as sensor nodes, acutators, and wheter it is a SN / CP  |
+| IDENTIFICATION_DISCOVER | 0x1B | SN / CP → Server | Asks for a logical ID / address |
+| IDENTIFICATION_OFFER | 0x1C | Server → SN / CP | Server offers ID for SN / CP |
+| IDENTIFICATION_ACCEPT | 0x1D | SN / CP → Server | SN / CP accepts offered ID |
+| IDENTIFICATION_ACK | 0x1E | Server → SN / CP| Server acknowledges the ID accept |
 | ERROR | 0xFE | Any → Any | Generic error |
 | HEARTBEAT | 0xFF | Any → Server | Keep-alive or connection monitoring |
 
