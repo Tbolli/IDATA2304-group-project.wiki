@@ -17,9 +17,7 @@ The layout is kept simple to ensure quick readability.
 Shows the state of the available actuators:
 - Heater
 - Fan
-- Additional components (if supported)
 
-Each actuator block reflects whether the component is active or inactive.
 
 ## Design Notes
 - Light green background to match the Smart Farming visual theme.
@@ -43,7 +41,7 @@ Each node entry contains:
 - Sensor type
 - Any warnings or errors
 
-Status indicators help users identify node conditions quickly.
+Status indicators help users quickly identify node conditions.
 
 ## Node Details
 When a node is selected, detailed information is shown on the right side:
