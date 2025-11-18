@@ -5,7 +5,7 @@ Welcome to the IDATA2304-group-project wiki!
 |--------------|-----------------|-----------|
 | 10027        | MaherMX          | Maher Maoued          |
 | 10026        | Tbolli          | Thomas Bolli    |
-| 10030        | ndbi00          | Nathaniel |
+| 10030        | ndbi00          | Nathaniel Don Ilarde|
 
 
 
