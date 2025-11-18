@@ -4,8 +4,8 @@ Welcome to the IDATA2304-group-project wiki!
 | Candidate nr.| Github Username | Name      |
 |--------------|-----------------|-----------|
 | Row 1        | Data 1          |           |
-| Row 2        | Data 2          |           |
-| 10030        | ndbi00          |Nathaniel  |
+| 10026        | Tbolli          | Thomas    |
+| 10030        | ndbi00          | Nathaniel |
 
 
 
