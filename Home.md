@@ -4,7 +4,7 @@ Welcome to the IDATA2304-group-project wiki!
 | Candidate nr.| Github Username | Name      |
 |--------------|-----------------|-----------|
 | Row 1        | Data 1          |           |
-| 10026        | Tbolli          | Thomas    |
+| 10026        | Tbolli          | Thomas Bolli    |
 | 10030        | ndbi00          | Nathaniel |
 
 
