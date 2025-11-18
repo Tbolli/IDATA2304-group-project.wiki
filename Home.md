@@ -1,9 +1,13 @@
 Welcome to the IDATA2304-group-project wiki!
 
 # Members
-* Thomas
-* Maher
-* Nathaniel
+| Candidate nr.| Github Username | Name      |
+|--------------|-----------------|-----------|
+| Row 1        | Data 1          |           |
+| Row 2        | Data 2          |           |
+| 10030        | ndbi00          |Nathaniel  |
+
+
 
 # About
 
