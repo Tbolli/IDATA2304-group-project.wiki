@@ -13,5 +13,5 @@
 - [Week 46 - Sprint Report](https://github.com/Tbolli/IDATA2304-group-project/wiki/Week-46-%E2%80%90sprint-report)
 ---
 ## 🌿 GUI Pages
-* [Greenhouse GUI](Greenhouse-GUI)
+* [Greenhouse GUI](https://github.com/Tbolli/IDATA2304-group-project/wiki/%5BGreenhouse-GUI%5D)
 ---
