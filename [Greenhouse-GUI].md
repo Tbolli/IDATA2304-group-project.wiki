@@ -1,6 +1,7 @@
 # Home (Greenhouse Overview)
 
-![Greenhouse Page](https://github.com/user-attachments/assets/e6ff83f5-c8e1-4bf3-892a-d8fab27b41af)
+## Greenhouse Page
+<img width="1768" height="885" alt="Image" src="https://github.com/user-attachments/assets/e1f84ebc-ec35-4e21-8746-a0cd30d5094c" />
 
 This page provides a real-time overview of the greenhouse environment and actuator states.  
 It allows the user to quickly understand current sensor readings and system conditions.
@@ -15,7 +16,7 @@ The layout is kept simple to ensure quick readability.
 
 ## Actuators
 Shows the state of the available actuators:
-- Heater
+- Window 
 - Fan
 
 
