@@ -119,75 +119,71 @@ The protocol is built on top of **TCP** with optional **TLS** encryption for sec
 ## 6. Protocol Type
 
 ### Connection-Oriented
-- The protocol uses **TCP**, maintaining a persistent connection.
-- Message ordering is guaranteed.
+The Smart Farming Protocol is fundamentally **connection-oriented**, relying on persistent TCP streams to maintain communication between nodes and the central server. This guarantees message ordering and reliable delivery, allowing sensor data, actuator commands, and image chunks to arrive exactly as intended without the need for application-level retransmission.
 
 ### Stateful
-- Server stores:
-  - UID assignments  
-  - Subscription tables  
-  - Node descriptors  
-  - Image-transfer state  
-  - Aggregation state  
-- Clients store:
-  - Their UID  
-  - Subscribed nodes  
-  - Cached data  
-
-Statefulness is essential for routing, subscriptions, and stable communication.
+The protocol also operates in a **stateful** manner.  
+The server keeps track of active sessions, assigned UIDs, active subscriptions, known node capabilities, and ongoing data or image transfers. Sensor nodes maintain internal state for their simulated or real sensors and actuators, while control panels maintain UI-related state such as which nodes a user is monitoring.  
+This shared notion of state makes coordinated routing, subscription updates, and consistent interaction across the system possible.
 
 ---
 
 ## 7. Message Types and Constants
 
-### Allowed Message Types
+The protocol defines a set of message types that cover all interactions between nodes. Each type is associated with a unique hexadecimal identifier, allowing the server to differentiate between data reports, control commands, capability queries, image transfers, and error notifications. The table below summarizes these message types together with their typical direction and purpose.
 
 | Type | Hex | Sender | Description |
 |------|-----|--------|-------------|
-| DATA_REPORT | 0x01 | SN | Sensor and actuator values, aggregates |
-| DATA_REQUEST | 0x02 | CP | Request for data from SN |
-| COMMAND | 0x12 | CP | Modify actuator values |
-| COMMAND_ACK | 0x13 | SN | Confirmation of command execution |
-| SUBSCRIBE | 0x0B | CP | Subscribe to a sensor node |
-| UNSUBSCRIBE | 0x0C | CP | Cancel subscription |
-| SUBSCRIBE_ACK | 0x0D | Server | Subscription success/failure |
-| UNSUBSCRIBE_ACK | 0x0E | Server | Unsubscription success/failure |
-| CAPABILITIES_QUERY | 0x21 | CP / Server | Request descriptor list |
-| CAPABILITIES_LIST | 0x22 | SN / Server | Response containing descriptor list |
-| ANNOUNCE | 0x1E | SN / CP | Node announces itself |
-| ANNOUNCE_ACK | 0x1D | Server | Node assigned UID |
-| IMAGE_METADATA | 0x07 | SN | Image description |
-| IMAGE_CHUNK | 0x08 | SN | Raw image data chunks |
-| IMAGE_TRANSFER_ACK | 0x09 | CP | Confirmation of completed transfer |
-| ERROR | 0xFE | Any | Generic error response |
+| DATA_REPORT | 0x01 | SN | Sensor data, actuator states, and aggregates |
+| DATA_REQUEST | 0x02 | CP | Pull request for specific sensor, actuator, or image data |
+| COMMAND | 0x12 | CP | Instruction to modify one or more actuator values |
+| COMMAND_ACK | 0x13 | SN | Confirms that a command was successfully applied |
+| SUBSCRIBE | 0x0B | CP | Requests push-based updates from an SN |
+| UNSUBSCRIBE | 0x0C | CP | Cancels a previous subscription |
+| SUBSCRIBE_ACK | 0x0D | Server | Indicates whether a subscription was accepted |
+| UNSUBSCRIBE_ACK | 0x0E | Server | Indicates whether a subscription was removed |
+| CAPABILITIES_QUERY | 0x21 | CP / Server | Requests descriptor information about nodes |
+| CAPABILITIES_LIST | 0x22 | SN / Server | Contains detailed node descriptors |
+| ANNOUNCE | 0x1E | SN / CP | Sent when a node joins the system |
+| ANNOUNCE_ACK | 0x1D | Server | Confirms registration and assigns a UID |
+| IMAGE_METADATA | 0x07 | SN | Describes the structure and size of an upcoming image |
+| IMAGE_CHUNK | 0x08 | SN | Sends a portion of an image's binary data |
+| IMAGE_TRANSFER_ACK | 0x09 | CP | Confirms that all image chunks were received and validated |
+| ERROR | 0xFE | Any | Conveys errors or protocol violations |
+
+While the table lists nominal directions, the server may forward, proxy, or transform messages as required by the system.
 
 ---
 
 ## 8. Message Format
 
+All messages use a structured binary format composed of a fixed header followed by a body encoded using CBOR.  
+The header identifies the message type and routing information, while the body carries the actual payload such as sensor readings, actuator updates, or image data.
+
 ### 8.1 Header (Fixed Size)
 
 | Field | Size | Description |
 |------|------|-------------|
-| Protocol Name | 3 bytes | `0x53 0x46 0x50` (“SFP”) |
-| Version | 1 byte | `0x01` |
-| Message Type | 1 byte | From section 7 |
-| Source ID | 4 bytes | UID of sender |
-| Target ID | 4 bytes | UID of recipient or broadcast |
-| Payload Length | 4 bytes | Body size in bytes |
-| Message ID | 16 bytes | UUID |
+| Protocol Name | 3 bytes | Always `0x53 0x46 0x50` (“SFP”) |
+| Version | 1 byte | Protocol version (`0x01`) |
+| Message Type | 1 byte | Indicates which type of body follows |
+| Source ID | 4 bytes | UID of the sender |
+| Target ID | 4 bytes | UID of the intended receiver |
+| Payload Length | 4 bytes | Size of the CBOR body in bytes |
+| Message ID | 16 bytes | UUID used for tracking/logging and idempotency |
 
-### 8.2 Body
+### 8.2 Body Format
 
-- **Encoding:** CBOR (Concise Binary Object Representation)  
-- JSON-like structure, but binary and compact  
-- Image data (`IMAGE_CHUNK`) uses raw bytes
+The message body is encoded using **CBOR**, chosen for its compactness and ability to represent structured data efficiently.  
+Most bodies contain JSON-like structures (e.g., sensor readings or command lists). The exception is `IMAGE_CHUNK`, which stores raw binary data for image transmission.
 
 ---
 
 ## 9. Errors
 
 ### 9.1 Error Codes
+
+The protocol defines a consistent set of error codes to help nodes understand why a message failed. These range from malformed requests and unauthorized operations to chunking or checksum issues in image transfers.
 
 | Code | Meaning |
 |------|---------|
@@ -202,91 +198,271 @@ Statefulness is essential for routing, subscriptions, and stable communication.
 | 100 | INTERNAL_SERVER_ERROR |
 | 101 | UNKNOWN |
 
-### 9.2 Error Handling Rules
-- If a message is malformed → server sends `ERROR` to sender.
-- If a node references an unknown UID → server sends `ERROR`.
-- If an SN fails to handle an actuator command → send `COMMAND_ACK` with error status.
-- If an image transfer fails (checksum mismatch, missing chunk) → receiver sends `ERROR`.
+### 9.2 Error Handling Behaviour
 
-Nodes should:
-- Log the error  
-- Display the message to users (CP)  
-- Retry if appropriate  
+When a node receives a malformed or unexpected message, the protocol expects it to respond with an `ERROR` message that includes both an error code and an optional human-readable description. Nodes should handle these errors gracefully by logging them, informing the user if appropriate (for CPs), and retrying when it is safe to do so.
+
+Errors play a crucial role in maintaining robustness—especially for image transfers, where missing or corrupted chunks must be detected early to avoid constructing invalid images.
 
 ---
 
 ## 10. Realistic Scenario Example
 
-### A user views temperature and controls a fan
+Consider a user interacting with a control panel to monitor temperature and adjust a fan in a greenhouse. When the system starts, a sensor node announces itself to the server and receives a UID. The control panel later queries the server for available nodes and discovers the new sensor node, including its sensors and actuators. The user chooses to subscribe to this sensor node, after which temperature updates begin flowing to the control panel in real time through `DATA_REPORT` messages.
 
-1. **Node Startup**
-   - SN connects and sends `ANNOUNCE`.
-   - Server replies `ANNOUNCE_ACK` with UID `5`.
+When the user sets the fan speed to 50%, the control panel sends a `COMMAND` instructing the sensor node to update the actuator. The sensor node applies the change and returns a `COMMAND_ACK` confirming the update. If the user then requests an image, the control panel issues a `DATA_REQUEST`, prompting the sensor node to provide `IMAGE_METADATA` followed by a sequence of `IMAGE_CHUNK` messages. After assembling the full image and verifying its checksum, the control panel sends an `IMAGE_TRANSFER_ACK`, completing the exchange.
 
-2. **Capabilities Discovery**
-   - CP sends `CAPABILITIES_QUERY`.
-   - Server replies with `CAPABILITIES_LIST`, containing SN with sensors `"temperature"` and actuator `"fan"`.
-
-3. **Subscription**
-   - CP subscribes using `SUBSCRIBE` for SN `5`.
-   - Server returns `SUBSCRIBE_ACK`.
-
-4. **Push Updates**
-   - SN periodically sends `DATA_REPORT`:
-     ```json
-     {
-       "sensors": [{ "id": "temperature", "value": 22.8 }]
-     }
-     ```
-   - Server forwards reports to the CP.
-
-5. **User Adjusts Fan**
-   - User clicks “Set Fan = 50%”.
-   - CP sends:
-     ```json
-     { "actuators": [{ "name": "fan", "newValue": 50 }] }
-     ```
-   - SN applies the command and replies with `COMMAND_ACK`.
-
-6. **Image Transfer**
-   - User requests latest image → CP sends `DATA_REQUEST`.
-   - SN sends:
-     - `IMAGE_METADATA`
-     - several `IMAGE_CHUNK`s
-   - CP sends `IMAGE_TRANSFER_ACK` on successful reconstruction.
+Throughout this interaction, the server continuously routes messages, manages subscriptions, and monitors node health.
 
 ---
 
 ## 11. Reliability Mechanisms
 
-- **TCP guarantees ordered and reliable transport.**
-- **TLS ensures integrity and prevents tampering.**
-- **Message ID (UUID)** prevents duplicate processing.
-- **Checksums in `IMAGE_METADATA`** ensure correct image reconstruction.
-- **Sequence numbers in `IMAGE_CHUNK`** ensure correct chunk ordering.
-- **Server rejects malformed or incomplete messages** via `ERROR`.
+The protocol’s reliability is built upon several layers working together. TCP ensures in-order and loss-free delivery, while TLS prevents tampering. On top of this, each application-level message includes a `Message ID` that allows nodes to detect duplicates or retry failed transmissions safely.  
+Image transfers include additional reliability features such as chunk indexes and cryptographic checksums to confirm integrity. If an image chunk is missing or corrupted, the receiver can report a numbered error using the `ERROR` frame.
+
+The server also plays a role by rejecting malformed messages early and maintaining state about which nodes are active, reducing the risk of sending requests to unavailable nodes.
 
 ---
 
 ## 12. Security Mechanisms
 
-- **TLS for encryption and authentication**
-- **Node identity verified via ANNOUNCE**
-- **Server only accepts CBOR-validated messages**
-- **Error messages prevent malicious protocol misuse**
-- **Potential for roles/permissions** (e.g., CP can issue commands, SN cannot)
+Security is enforced primarily through TLS, which encrypts the entire data stream and ensures nodes communicate with an authenticated server. The initial `ANNOUNCE` message acts as a logical handshake, communicating a node’s identity and capabilities, while the server can apply additional authentication logic as needed.
+
+CBOR-decoding on all nodes prevents injection of malformed data, and strict message typing helps nodes detect unauthorized or inappropriate actions.  
+If required, the system can enforce role-based permissions—for example, restricting command messages so that only CPs may send them.
 
 ---
 
 ## 13. Example Message Bodies
 
-### 13.1 DATA_REPORT
+All message bodies in the Smart Farming Protocol are encoded using **CBOR** during transmission.  
+For human readability, the following examples present the data in **JSON form**, mirroring the exact structure defined by the Java `record` types in the shared protocol library.  
+These JSON-like structures illustrate the meaning and layout of each message, even though actual communication uses CBOR.
+
+---
+
+### 13.1 `DataReportBody`
 ```json
 {
   "sensors": [
-    { "id": "temperature", "value": 23.7, "unit": "C" }
+    {
+      "id": "temperature",
+      "value": 23.4,
+      "minValue": 18.0,
+      "maxValue": 28.5,
+      "unit": "C",
+      "timestamp": "2025-10-20T11:03:00Z"
+    }
   ],
   "actuators": [
-    { "id": "fan", "value": 50.0 }
+    {
+      "id": "fan",
+      "value": 50.0,
+      "minValue": 0.0,
+      "maxValue": 100.0,
+      "unit": "%",
+      "timestamp": "2025-10-20T11:03:00Z"
+    }
+  ],
+  "aggregates": [
+    {
+      "id": "temperature",
+      "period": "1h",
+      "min": 19.1,
+      "max": 24.7,
+      "avg": 22.5
+    }
   ]
 }
+```
+
+### 13.2 `DataRequestBody`
+```json
+{
+  "requestId": "req-2025-22",
+  "sensors": {
+    "metrics": ["temperature", "humidity"],
+    "includeAggregates": true,
+    "aggregates": {
+      "metrics": ["temperature"],
+      "periods": ["1h", "24h"],
+      "types": ["min", "max", "avg"]
+    }
+  },
+  "actuators": {
+    "includeStates": true
+  },
+  "images": {
+    "includeLatest": true
+  }
+}
+```
+
+### 13.3 `CommandBody`
+```json
+{
+  "requestId": 42,
+  "actuators": [
+    {
+      "name": "fan",
+      "newValue": 75.0
+    }
+  ]
+}
+```
+### 13.4 `CommandAckBody`
+```json
+{
+  "requestId": 42,
+  "status": 1,
+  "message": "Fan speed set successfully."
+}
+```
+
+### 13.5 `AnnounceBody`
+```json
+{
+  "requestId": 1,
+  "descriptor": {
+    "nodeId": null,
+    "nodeType": 1,
+    "sensors": [
+      {
+        "id": "temperature",
+        "unit": "C",
+        "minValue": 0.0,
+        "maxValue": 50.0
+      }
+    ],
+    "actuators": [
+      {
+        "id": "fan",
+        "value": 0.0,
+        "minValue": 0.0,
+        "maxValue": 100.0,
+        "unit": "%"
+      }
+    ],
+    "supportsImages": true,
+    "supportsAggregates": true
+  }
+}
+```
+
+### 13.6 `AnnounceAckBody`
+```json
+{
+  "requestId": 1,
+  "status": 1
+}
+```
+
+### 13.7 `CapabilitiesQueryBody`
+```json
+{
+  "requestId": 100
+}
+```
+
+### 13.8 `CapabilitiesListBody`
+```json
+{
+  "requestId": 100,
+  "nodes": [
+    {
+      "nodeId": 5,
+      "nodeType": 1,
+      "sensors": [
+        {
+          "id": "temperature",
+          "unit": "C",
+          "minValue": 0.0,
+          "maxValue": 50.0
+        }
+      ],
+      "actuators": [
+        {
+          "id": "fan",
+          "value": 40.0,
+          "minValue": 0.0,
+          "maxValue": 100.0,
+          "unit": "%"
+        }
+      ],
+      "supportsImages": true,
+      "supportsAggregates": true
+    }
+  ]
+}
+```
+
+### 13.9 `ImageMetadataBody`
+```json
+{
+  "imageId": "img-2025-04-01-14-22",
+  "timestamp": "2025-04-01T14:22:00Z",
+  "contentType": "image/jpeg",
+  "totalSize": 345678,
+  "chunkCount": 34,
+  "chunkSize": 10240,
+  "checksum": "e3b0c44298fc1c149afbf4c8996fb924..."
+}
+```
+
+### 13.10 `ImageChunkBody`
+```json
+{
+  "imageId": "img-2025-04-01-14-22",
+  "chunkIndex": 3,
+  "data": "YmFzZTY0LWltYWdlLWRhdGEtYnV0LWluLWNhcHR1cmVkLWZvcm0="
+}
+```
+
+### 13.11 `ImageTransferAckBody`
+```json
+{
+  "imageId": "img-2025-04-01-14-22",
+  "status": 0
+}
+```
+
+### 13.12 `SubscribeBody`
+```json
+{
+  "requestId": 200,
+  "sensorNodeId": 5
+}
+```
+
+### 13.13 `SubscribeAckBody`
+```json
+{
+  "requestId": 200,
+  "status": 1
+}
+```
+
+### 13.14 `UnsubscribeBody`
+```json
+{
+  "requestId": 201,
+  "sensorNodeId": 5
+}
+```
+
+### 13.15 `SubscribeAckBody`
+```json
+{
+  "requestId": 201,
+  "status": 1
+}
+```
+
+### 13.16 `ErrorBody`
+```json
+{
+  "errorCode": 1,
+  "errorText": "Malformed CBOR structure"
+}
+```
