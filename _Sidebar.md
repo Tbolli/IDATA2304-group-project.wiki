@@ -2,6 +2,7 @@
 
 - [Home](https://github.com/Tbolli/IDATA2304-group-project/wiki)
 - [Protocol](https://github.com/Tbolli/IDATA2304-group-project/wiki/Protocol)
+- [Diagrams]
 ---
 
 ## 🏃‍♂️ Sprint Reports
@@ -15,4 +16,7 @@
 ---
 ## 🌿 GUI Pages
 * [Greenhouse GUI](https://github.com/Tbolli/IDATA2304-group-project/wiki/%5BGreenhouse-GUI%5D)
+---
+## 📊 Diagrams
+[Architecture Diagram – Nodes & Communication]
 ---
