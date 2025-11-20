@@ -2,9 +2,9 @@
 
 ## 1. Introduction
 
-This document describes the **application-layer communication protocol** used in the IDATA2302 assignment. It is a custom protocol built on top of TCP for reliable communication between **sensor/actuator nodes** and **control-panel nodes** via a central **broker** (server). The protocol supports exchanging sensor readings, actuator commands, images, and control traffic.
+This document describes the **application-layer communication protocol** used in the IDATA2302 assignment. It defines how **sensor nodes (SNs)**, **control-panel nodes (CPs)**, and a central **server/broker** exchange data. The protocol supports transmission of sensor readings, actuator commands, image data, subscriptions, capability discovery, and error handling.
 
-The design goals are **scalability**, **flexibility**, and **extensibility**. The protocol supports multiple sensor types, dynamic node registration, subscriptions, push/pull data flows, and backward-compatible versioning.
+The protocol is built on top of **TCP** with optional **TLS** encryption for secure communication. It is designed to be **scalable, reliable, and extensible**, enabling dynamic registration of nodes, flexible data flow (push and pull), and interoperable communication between different node types.
 
 ---
 
@@ -12,151 +12,281 @@ The design goals are **scalability**, **flexibility**, and **extensibility**. Th
 
 | Term | Description |
 |------|-------------|
-| Sensor Node (SN) | A device or process with one or more sensors and actuators (e.g., temperature, humidity, fan, heater). |
-| Control Panel (CP) | A user-facing node that visualizes sensor data and sends commands to sensor nodes. |
-| Server / Broker | Central node that authenticates, routes, and mediates messages between SNs and CPs. |
-| DATA_REPORT | Message containing sensor readings, actuator status, or aggregated values. |
-| DATA_REQUEST | Pull request from CP to SN for sensor readings, aggregates, or images. |
-| SUBSCRIBE / UNSUBSCRIBE | Messages used by CPs to request or cancel push updates. |
-| UID | Unique Identifier automatically assigned to each node by the server (similar to DHCP). |
-| COMMAND | Instruction from CP to SN to change actuator state. |
-| HEARTBEAT | Periodic message sent by nodes to indicate liveliness (see Section 5). |
-| ERROR | Generic error message used to report problems. |
+| Sensor Node (SN) | A node that exposes sensors, actuators, or the ability to capture images. |
+| Control Panel (CP) | A user-facing node providing monitoring and actuation functions. |
+| Server / Broker | Central component receiving all messages and routing them to intended recipients. |
+| UID | Unique numeric identifier assigned to nodes after registration. |
+| DATA_REPORT | Message with sensor readings, actuator states, and aggregate values. |
+| DATA_REQUEST | Pull request for specific sensor/actuator/image data. |
+| COMMAND | Message to change actuator values. |
+| SUBSCRIBE | Request to receive push updates from a given SN. |
+| CAPABILITIES_QUERY | Request for a list of available nodes and their descriptor information. |
+| CAPABILITIES_LIST | Response listing node descriptors. |
+| ANNOUNCE | Message by a node joining the system (includes metadata). |
+| IMAGE_METADATA | Metadata describing an image to be sent in chunks. |
+| IMAGE_CHUNK | Raw chunk of image data. |
+| ERROR | Error message indicating malformed requests or failures. |
 
 ---
 
 ## 3. Transport
 
 - **Transport Protocol:** TCP  
-- **Port:** 5050  
-- **Reasoning:** TCP provides reliable, ordered delivery which is essential for sensor readings, aggregated data, and especially for image transfers that may be split into chunks. TCP handles retransmission, sequencing, and stream integrity so the application layer can focus on semantics rather than reliability. UDP offers lower latency but lacks reliability guarantees required for this system.  
-- **Encryption Layer:** TLS is used to provide end-to-end encryption, authentication, and integrity. TLS prevents interception and tampering and allows nodes to verify identities before exchanging sensitive information. Use of TLS ensures confidentiality and trustworthiness of the data channel.
+- **Reasoning:** TCP ensures reliable, ordered, and loss-free delivery—critical for sensor values, aggregated data, commands, and image chunks.  
+- **Encryption Layer:** TLS is used to authenticate nodes and encrypt all communication.  
+- **Port:** 5050 (default)
 
 ---
 
 ## 4. Architecture
 
 ### Sensor Nodes
-- Generate sensor data such as temperature, humidity, fan speed, and other measurements.  
-- Contain multiple sensors and actuators.  
-- Can read sensor values and update actuator settings.  
-- Maintain a persistent socket connection to the server for continuous communication.  
-- Include a simulation loop (for development/test) that periodically updates sensor readings and actuator states to mimic real-world behavior.
+- Provide sensor readings and actuator outputs.
+- Can optionally provide images.
+- Maintain a persistent TCP/TLS connection to the server.
+- Periodically send `DATA_REPORT`.
+- Include a simulation loop emulating real sensor/actuator values.
 
 ### Server / Broker
-- Operates as a TCP/TLS server responsible for accepting and managing client connections.  
-- Assigns a unique identifier (UID) to each connecting client.  
-- Validates, decodes, and dispatches incoming packets to appropriate targets or services.  
-- Routes messages between clients (SN ↔ CP) and manages subscription forwarding.  
-- Maintains in-memory state for fast access to session information, subscriptions, recent sensor data, and transient metadata.
+- Accepts all incoming connections.
+- Assigns UIDs to nodes.
+- Validates, parses, and routes messages.
+- Stores subscriptions, descriptors, and session information.
+- Tracks node availability and handles errors.
 
 ### Control Panel
-- Provides a graphical user interface (GUI) for monitoring and interacting with the system.  
-- Displays real-time sensor data, actuator states, historical charts, logs, and alerts.  
-- Allows manual actuator control and triggering of actions.  
-- Can spawn new sensor-node instances (for testing) — e.g., launch separate JVM processes initialized with provided configuration.  
-- Communicates with the server to fetch data and to send commands in real time.
+- GUI application for monitoring and controlling the system.
+- Displays real-time sensor data and historical information.
+- Sends `COMMAND` and `DATA_REQUEST`.
+- Can spawn new simulated sensor nodes.
+- Subscribes to sensor nodes for updates.
 
 ### Library
-- Defines the shared communication protocol, message types, header layout, and serialization rules.  
-- Provides serialization and deserialization utilities for messages, readings, commands, and control frames.  
-- Implements validation, version handling, and helper primitives for clients and the server.  
-- Distributed as a common dependency for SNs, CPs, and the server to ensure consistent encoding/decoding.
+- Shared across SNs, CPs, and Server.
+- Defines:
+  - Message types and body structures
+  - CBOR serialization/deserialization
+  - Node descriptors
+  - Capabilities handling
+  - Image chunking utilities
+  - Validation logic
 
 ---
 
 ## 5. Information Flow
 
-The Smart Farming Protocol uses well-defined flows that depend on message type and node roles. Flows may follow push or pull models depending on the use case.
+### 5.1 Joining the System
+1. A node connects via TCP/TLS.
+2. It immediately sends an `ANNOUNCE` containing:
+   - node type (SN or CP)  
+   - its sensors, actuators, and capabilities  
+3. The server responds with `ANNOUNCE_ACK`, assigning a UID.  
+4. CPs may send `CAPABILITIES_QUERY` to learn about other nodes.
 
-### 5.1 Typical Message Flows
+### 5.2 Regular Sensor Updates (Push Model)
+- SNs periodically send `DATA_REPORT` messages.
+- Server forwards them to subscribed CPs.
+- Format follows `DataReportBody` (lists of sensors, actuators, aggregates).
 
-#### 1. Node Initialization and Identification
-- On connection, an SN or CP sends an `ANNOUNCE` message to identify itself and request registration (see Message Types). This message also describes the node’s capabilities, including whether it is a CP or SN, which sensors and actuators it provides, and any additional supported features.
-- The server responds with `ANNOUNCE_ACK` providing an ID and confirming registration.  
-- After successful registration, CP nodes may send a `CAPABILITIES_QUERY` to request information about other SN nodes in the system.
+### 5.3 On-Demand Data Retrieval (Pull Model)
+- CP sends a `DATA_REQUEST` with desired sensors/aggregates/images.
+- Server forwards request to SN.
+- SN replies with:
+  - `DATA_REPORT` for numeric data  
+  - `IMAGE_METADATA` followed by `IMAGE_CHUNK`s for images  
 
-#### 2. Regular Sensor Updates (Push Model)
-- SNs periodically send `DATA_REPORT` messages containing current sensor readings, actuator states, or aggregated values.  
-- The server forwards `DATA_REPORT` messages to any CPs that are subscribed to that sensor or node.
+### 5.4 Actuator Commands
+- CP sends `COMMAND` message with a list of actuator changes.
+- SN applies changes and returns a `COMMAND_ACK`.
 
-#### 3. On-Demand Data Retrieval (Pull Model)
-- CPs issue `DATA_REQUEST` messages when they need specific data on demand (e.g., aggregated stats or image transfer initiation).  
-- The server forwards the request to the target SN, which replies with `DATA_REPORT`, `IMAGE_METADATA`, or starts an image transfer using `IMAGE_CHUNK` messages as needed.
+### 5.5 Subscriptions
+- CP → Server: `SUBSCRIBE` specifying SN ID.
+- Server → CP: `SUBSCRIBE_ACK`.
+- Server forwards `DATA_REPORT` to CP automatically.
+- Unsubscribe follows the same pattern using `UNSUBSCRIBE` and `UNSUBSCRIBE_ACK`.
 
-#### 4. Actuator Control (Commands)
-- CPs send `COMMAND` messages to modify actuator state on SNs routed thorugh the server.  
-- SNs execute the command and confirm completion with `COMMAND_ACK`. The server relays the command and the acknowledgement as necessary.
+### 5.6 Image Transfer
+1. SN sends `IMAGE_METADATA`.
+2. SN sends `IMAGE_CHUNK` messages sequentially.
+3. CP acknowledges completion using `IMAGE_TRANSFER_ACK`.
 
-#### 5. Subscriptions
-- CPs can subscribe to one or more sensors or nodes using `SUBSCRIBE`.  
-- Server responds with `SUBSCRIBE_ACK`.  
-- While subscribed, the CP receives forwarded `DATA_REPORT` messages automatically.  
-- Unsubscription is done via `UNSUBSCRIBE` with `UNSUBSCRIBE_ACK` returned by the server.
-
-#### 6. Image Transfer
-- For large images, a two-step flow is used:
-  1. `IMAGE_METADATA` (sent by SN or Server) provides information about size, chunk count, checksum, and image format.  
-  2. Image payload is sent as a sequence of `IMAGE_CHUNK` messages.  
-  3. The receiver replies with `IMAGE_TRANSFER_ACK` when the complete image is assembled and verified.
-
-#### 7. Error Handling
-- Any participant may emit an `ERROR` message when encountering malformed packets, protocol violations, unsupported message types, invalid target IDs, or internal failures.  
-- Error messages include a code and a human-readable description to help diagnostics.
-
----
-
-## 6. Message Types (Enumeration)
-
-| Type Name | Hex | Direction | Purpose |
-|-----------|-----:|-----------|--------|
-| DATA_REPORT | 0x01 | SN → Server → CP | Sensor readings, actuator status, aggregated values |
-| DATA_REQUEST | 0x02 | CP → Server → SN | Pull request for sensor readings, aggregates, or images |
-| COMMAND | 0x12 | CP → Server → SN | Actuator control command |
-| COMMAND_ACK | 0x13 | SN → Server → CP | Acknowledgement of command execution |
-| SUBSCRIBE | 0x0B | CP → Server | Request push updates |
-| UNSUBSCRIBE | 0x0C | CP → Server | Cancel subscription |
-| SUBSCRIBE_ACK | 0x0D | Server → CP | Confirms subscription |
-| UNSUBSCRIBE_ACK | 0x0E | Server → CP | Confirms cancellation |
-| CAPABILITIES_QUERY | 0x21 | CP / Server → SN | Query to request capabilities from a node |
-| CAPABILITIES_LIST | 0x22 | SN → Server → CP | Response listing available sensors/actuators and features |
-| ANNOUNCE | 0x1E | SN / CP → Server | Node announces itself on connect (registration request) |
-| ANNOUNCE_ACK | 0x1D | Server → SN / CP | Server acknowledges announce and provides UID or status |
-| IMAGE_METADATA | 0x07 | SN / Server → CP | Metadata for upcoming image transfer |
-| IMAGE_CHUNK | 0x08 | SN / Server → CP | A chunk of image payload |
-| IMAGE_TRANSFER_ACK | 0x09 | CP / Server → SN | Acknowledgement that an image transfer completed successfully |
-| ERROR | 0xFE | Any → Any | Generic error message |
-
-> Note: Message directions above show the common flow. The server may relay or transform messages as required.
+### 5.7 Errors
+- Any invalid or unexpected message results in an `ERROR` response.
+- The sender may retry (idempotent due to Message ID).
 
 ---
 
-## 7. Header Format (Binary)
+## 6. Protocol Type
 
-All frames use a fixed header followed by a variable-length body.
+### Connection-Oriented
+- The protocol uses **TCP**, maintaining a persistent connection.
+- Message ordering is guaranteed.
+
+### Stateful
+- Server stores:
+  - UID assignments  
+  - Subscription tables  
+  - Node descriptors  
+  - Image-transfer state  
+  - Aggregation state  
+- Clients store:
+  - Their UID  
+  - Subscribed nodes  
+  - Cached data  
+
+Statefulness is essential for routing, subscriptions, and stable communication.
+
+---
+
+## 7. Message Types and Constants
+
+### Allowed Message Types
+
+| Type | Hex | Sender | Description |
+|------|-----|--------|-------------|
+| DATA_REPORT | 0x01 | SN | Sensor and actuator values, aggregates |
+| DATA_REQUEST | 0x02 | CP | Request for data from SN |
+| COMMAND | 0x12 | CP | Modify actuator values |
+| COMMAND_ACK | 0x13 | SN | Confirmation of command execution |
+| SUBSCRIBE | 0x0B | CP | Subscribe to a sensor node |
+| UNSUBSCRIBE | 0x0C | CP | Cancel subscription |
+| SUBSCRIBE_ACK | 0x0D | Server | Subscription success/failure |
+| UNSUBSCRIBE_ACK | 0x0E | Server | Unsubscription success/failure |
+| CAPABILITIES_QUERY | 0x21 | CP / Server | Request descriptor list |
+| CAPABILITIES_LIST | 0x22 | SN / Server | Response containing descriptor list |
+| ANNOUNCE | 0x1E | SN / CP | Node announces itself |
+| ANNOUNCE_ACK | 0x1D | Server | Node assigned UID |
+| IMAGE_METADATA | 0x07 | SN | Image description |
+| IMAGE_CHUNK | 0x08 | SN | Raw image data chunks |
+| IMAGE_TRANSFER_ACK | 0x09 | CP | Confirmation of completed transfer |
+| ERROR | 0xFE | Any | Generic error response |
+
+---
+
+## 8. Message Format
+
+### 8.1 Header (Fixed Size)
 
 | Field | Size | Description |
-|-------|------:|-------------|
-| Protocol Name | 3 bytes | Fixed value `0x53 0x46 0x50` ("SFP") |
-| Version | 1 byte | Protocol version (e.g., `0x01`) |
-| Message Type | 1 byte | See Message Types (Section 6) |
-| Source ID | 4 bytes | UID of sender (`0x00000000` if not yet assigned) |
-| Target ID | 4 bytes | UID of intended recipient (`0xFFFFFFFF` for broadcast) |
-| Payload Length | 4 bytes | Length of the body in bytes (big-endian) |
-| Message ID | 16 bytes | UUID used for logging |
+|------|------|-------------|
+| Protocol Name | 3 bytes | `0x53 0x46 0x50` (“SFP”) |
+| Version | 1 byte | `0x01` |
+| Message Type | 1 byte | From section 7 |
+| Source ID | 4 bytes | UID of sender |
+| Target ID | 4 bytes | UID of recipient or broadcast |
+| Payload Length | 4 bytes | Body size in bytes |
+| Message ID | 16 bytes | UUID |
 
-- **Body:** Variable. CBOR for structured messages (e.g., `DATA_REPORT`) or raw bytes for image chunks.
+### 8.2 Body
+
+- **Encoding:** CBOR (Concise Binary Object Representation)  
+- JSON-like structure, but binary and compact  
+- Image data (`IMAGE_CHUNK`) uses raw bytes
 
 ---
 
-## 8. Message Body Examples
+## 9. Errors
 
-### 8.1 DATA_REPORT (sensor reading or aggregated)
+### 9.1 Error Codes
+
+| Code | Meaning |
+|------|---------|
+| 1 | BAD_REQUEST |
+| 2 | UNAUTHORIZED |
+| 3 | UNSUPPORTED_OPERATION |
+| 4 | NODE_NOT_FOUND |
+| 5 | INVALID_ID |
+| 6 | CHUNK_MISSING |
+| 7 | CHECKSUM_MISMATCH |
+| 8 | CAPABILITIES_MISSING |
+| 100 | INTERNAL_SERVER_ERROR |
+| 101 | UNKNOWN |
+
+### 9.2 Error Handling Rules
+- If a message is malformed → server sends `ERROR` to sender.
+- If a node references an unknown UID → server sends `ERROR`.
+- If an SN fails to handle an actuator command → send `COMMAND_ACK` with error status.
+- If an image transfer fails (checksum mismatch, missing chunk) → receiver sends `ERROR`.
+
+Nodes should:
+- Log the error  
+- Display the message to users (CP)  
+- Retry if appropriate  
+
+---
+
+## 10. Realistic Scenario Example
+
+### A user views temperature and controls a fan
+
+1. **Node Startup**
+   - SN connects and sends `ANNOUNCE`.
+   - Server replies `ANNOUNCE_ACK` with UID `5`.
+
+2. **Capabilities Discovery**
+   - CP sends `CAPABILITIES_QUERY`.
+   - Server replies with `CAPABILITIES_LIST`, containing SN with sensors `"temperature"` and actuator `"fan"`.
+
+3. **Subscription**
+   - CP subscribes using `SUBSCRIBE` for SN `5`.
+   - Server returns `SUBSCRIBE_ACK`.
+
+4. **Push Updates**
+   - SN periodically sends `DATA_REPORT`:
+     ```json
+     {
+       "sensors": [{ "id": "temperature", "value": 22.8 }]
+     }
+     ```
+   - Server forwards reports to the CP.
+
+5. **User Adjusts Fan**
+   - User clicks “Set Fan = 50%”.
+   - CP sends:
+     ```json
+     { "actuators": [{ "name": "fan", "newValue": 50 }] }
+     ```
+   - SN applies the command and replies with `COMMAND_ACK`.
+
+6. **Image Transfer**
+   - User requests latest image → CP sends `DATA_REQUEST`.
+   - SN sends:
+     - `IMAGE_METADATA`
+     - several `IMAGE_CHUNK`s
+   - CP sends `IMAGE_TRANSFER_ACK` on successful reconstruction.
+
+---
+
+## 11. Reliability Mechanisms
+
+- **TCP guarantees ordered and reliable transport.**
+- **TLS ensures integrity and prevents tampering.**
+- **Message ID (UUID)** prevents duplicate processing.
+- **Checksums in `IMAGE_METADATA`** ensure correct image reconstruction.
+- **Sequence numbers in `IMAGE_CHUNK`** ensure correct chunk ordering.
+- **Server rejects malformed or incomplete messages** via `ERROR`.
+
+---
+
+## 12. Security Mechanisms
+
+- **TLS for encryption and authentication**
+- **Node identity verified via ANNOUNCE**
+- **Server only accepts CBOR-validated messages**
+- **Error messages prevent malicious protocol misuse**
+- **Potential for roles/permissions** (e.g., CP can issue commands, SN cannot)
+
+---
+
+## 13. Example Message Bodies
+
+### 13.1 DATA_REPORT
 ```json
 {
-  "sensor_id": "temperature_1",
-  "value": 23.7,
-  "unit": "C",
-  "aggregation": "instant",
-  "timestamp": "2025-10-20T11:00:00Z"
+  "sensors": [
+    { "id": "temperature", "value": 23.7, "unit": "C" }
+  ],
+  "actuators": [
+    { "id": "fan", "value": 50.0 }
+  ]
 }
