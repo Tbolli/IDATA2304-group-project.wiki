@@ -2,7 +2,7 @@
 
 ## 1. Introduction
 
-This document describes the **application-layer communication protocol** used in the SMG smart farming system. A custom protocol built on top of TCP for reliable communication between **sensor/actuator nodes** and **control-panel nodes ** to exchange sensor readings, actuator commands, images, and aggregated data via a central **broker**.  
+This document describes the **application-layer communication protocol** used in the IDATA2302 assigment. It's a custom protocol built on top of TCP for reliable communication between **sensor/actuator nodes** and **control-panel nodes** to exchange sensor readings, actuator commands, and other data via a central **broker**.  
 
 The protocol is designed to be **scalable, flexible, and extensible**, supporting multiple sensor types, dynamic node registration, subscriptions, and push/pull data flows.
 
@@ -28,21 +28,38 @@ The protocol is designed to be **scalable, flexible, and extensible**, supportin
 
 - **Transport Protocol:** TCP  
 - **Port:** 5050
-- **Reasoning:** TCP ensures reliable, ordered delivery, which is important for sensor readings, aggregated data, and image chunks. TCP also simplifies reliability (retransmission, sequencing) and allows streaming (e.g., image data).
-- **Encryption Layer:** RSA (public/private key for session key exchange), followed by symmetric AES for payload encryption.
+- **Reasoning:** TCP provides reliable and ordered delivery, which is important for sensor readings, aggregated data, and image fragments. It also manages retransmission and sequencing, and it supports continuous streaming such as image data. This ensures that no data is corrupted or lost. Although UDP is faster, its additional speed is not necessary for our protocol.
+- **Encryption Layer:** TLS provides end-to-end encryption, ensuring that all data exchanged between nodes is protected against interception and tampering. It also handles authentication, allowing nodes to verify each other’s identity before exchanging sensitive information. By using TLS, the communication channel maintains confidentiality, integrity, and trustworthiness throughout the entire data transfer process.
 
 ---
 
 ## 4. Architecture
+**Sensor Nodes:**  
+- Generate sensor data such as temperature, fan speed, and other measurements.  
+- Contain multiple sensors and actuators.  
+- Can manage both sensors and actuators by reading their values or updating them.  
+- Maintain a socket connection to the server for continuous communication.  
+- Include a simulation loop that periodically updates sensor readings and actuator states, allowing the system to mimic real-world.
 
-- **Actors:**  
-  - Sensor/Actuator Nodes (SNs)  
-  - Control Panel Nodes (CPs)  
-  - Server / Broker (central router and registry)
+**Server**  
+- Operates as a TCP server responsible for managing all incoming and outgoing connections.  
+- Assigns a unique identifier to each client upon connection, enabling organized communication and tracking.  
+- Handles and processes all incoming packets, including validation, decoding, and dispatching the data to the appropriate components.  
+- Routes packets between clients, ensuring efficient and correct data flow across the network.  
+- Maintains an in-memory storage layer for fast access to client session information, and subscriptions.
 
-- **Clients / Servers:**  
-  - SNs and CPs act as TCP clients to the server.  
-  - Server listens for connections and routes messages appropriately.
+**Control Panel**  
+- Provides a graphical user interface (GUI) for monitoring and interacting with the entire system.  
+- Displays real-time sensor data, actuator states, and system alerts in a clear and organized layout.  
+- Allows users to manually adjust actuator settings or trigger actions directly from the interface.  
+- Allows the user to spawn new sensor nodes directly from the interface. The control panel can launch additional sensor-node applications in separate JVM instances, each initialized with user-defined configuration data.  
+- Communicates with the server to fetch updated data and send user-generated commands in real time.
+
+**Library**  
+- Defines the communication protocol used throughout the system, ensuring all components follow a consistent structure when exchanging data.  
+- Provides serialization and deserialization utilities for converting messages, sensor readings, actuator commands, and control signals to and from a compact binary or structured format.   
+- Acts as a shared dependency across the server, sensor nodes, and control panel to maintain a unified communication standard.
+
 
 ---
 
